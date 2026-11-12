@@ -1,0 +1,49 @@
+\documentclass[a4paper, fleqn, 10pt]{article}
+
+\usepackage[a4paper, fancysections, titlepage]{pdfEPUSP}
+\usepackage[portuguese]{babel}
+\usepackage[hidelinks]{hyperref}
+\usepackage[alf]{abntex2cite}
+\usepackage[hypcap=false]{caption}
+\usepackage[ruled,vlined]{algorithm2e}
+
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{tcolorbox}
+\usepackage{subcaption}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage[table]{xcolor}
+
+\definecolor{truepos}{RGB}{220, 245, 220}
+\definecolor{falses}{RGB}{255, 225, 225}
+
+\author{
+\begin{align*}
+    &\text{Gabriel Pereira de Carvalho} \qquad &\text{NUSP: 11257668} \\
+    &\text{Henrique Eduardo dos Santos de Souza} \qquad &\text{NUSP: 13679972} \\
+    &\text{Mateus Kosicov Perugini} \qquad &\text{NUSP: 11932081} \\
+\end{align*}
+}
+\date{}
+\title{PCS3838: Inteligência Artificial}
+\subtitle{Trabalho Prático - Classificação de Textos}
+
+\begin{document}
+
+\maketitle
+
+\section{Escolha do dataset}
+
+\begin{tcolorbox}
+\begin{itemize}
+    \item \textbf{Nome do conjunto de dados escolhido}: dataset ToxiFrench utilizado para classificação binária de comentários em francês na Internet (0: não tóxico, 1: tóxico);
+    \item \textbf{Link para acesso ao conjunto de dados}: \href{https://huggingface.co/datasets/AxelDlv00/ToxiFrench}{https://huggingface.co/datasets/AxelDlv00/ToxiFrench};
+    \item \textbf{Tamanho do conjunto de dados (quantidade de amostras)}: 53622 amostras;
+    \item \textbf{Idioma dos textos e classes disponíveis}: Textos em francês e 2 classes (0: não tóxico, 1: tóxico).
+\end{itemize}
+\end{tcolorbox}
+
+\end{document}
