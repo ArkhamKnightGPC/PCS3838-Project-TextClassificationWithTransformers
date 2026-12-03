@@ -1,11 +1,11 @@
 \documentclass[a4paper, fleqn, 10pt]{article}
 
-\usepackage[a4paper, fancysections, titlepage]{pdfEPUSP}
+\usepackage[a4paper, fancysections, notitlepage]{pdfEPUSP}
 \usepackage[portuguese]{babel}
 \usepackage[hidelinks]{hyperref}
 \usepackage[alf]{abntex2cite}
 \usepackage[hypcap=false]{caption}
-\usepackage[ruled,vlined]{algorithm2e}
+\usepackage[ruled, vlined]{algorithm2e}
 
 \usepackage{enumitem}
 \usepackage{graphicx}
@@ -15,35 +15,106 @@
 \usepackage{amssymb}
 \usepackage{booktabs}
 \usepackage{multirow}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{needspace}
+\usepackage{placeins}
 \usepackage[table]{xcolor}
 
 \definecolor{truepos}{RGB}{220, 245, 220}
 \definecolor{falses}{RGB}{255, 225, 225}
 
-\author{
-\begin{align*}
-    &\text{Gabriel Pereira de Carvalho} \qquad &\text{NUSP: 11257668} \\
-    &\text{Henrique Eduardo dos Santos de Souza} \qquad &\text{NUSP: 13679972} \\
-    &\text{Mateus Kosicov Perugini} \qquad &\text{NUSP: 11932081} \\
-\end{align*}
+\author{%
+\begin{tabular*}{\dimexpr\paperwidth-3.8cm\relax}{@{}l@{\extracolsep{\fill}}r@{}}
+    Gabriel Pereira de Carvalho & NUSP: 11257668 \\
+    Henrique Eduardo dos Santos de Souza & NUSP: 13679972 \\
+    Mateus Kosicov Perugini & NUSP: 11932081 \\
+\end{tabular*}%
 }
 \date{}
 \title{PCS3838: Inteligência Artificial}
-\subtitle{Trabalho Prático - Classificação de Textos}
+\subtitle{Trabalho Prático - Classificação de Textos com Transformers}
 
 \begin{document}
 
 \maketitle
 
-\section{Escolha do dataset}
+\section{Escolha do dataset e encoders}
 
 \begin{tcolorbox}
 \begin{itemize}
     \item \textbf{Nome do conjunto de dados escolhido}: dataset ToxiFrench utilizado para classificação binária de comentários em francês na Internet (0: não tóxico, 1: tóxico);
     \item \textbf{Link para acesso ao conjunto de dados}: \href{https://huggingface.co/datasets/AxelDlv00/ToxiFrench}{https://huggingface.co/datasets/AxelDlv00/ToxiFrench};
-    \item \textbf{Tamanho do conjunto de dados (quantidade de amostras)}: 53622 amostras;
+    \item \textbf{Tamanho do conjunto de dados (quantidade de amostras)}: 53662 amostras;
     \item \textbf{Idioma dos textos e classes disponíveis}: Textos em francês e 2 classes (0: não tóxico, 1: tóxico).
 \end{itemize}
 \end{tcolorbox}
+
+Após a etapa de limpeza e remoção de registros inválidos ou duplicados, o conjunto efetivo utilizado nos experimentos totalizou 52274 amostras.
+
+Para a extração de características semânticas, a abordagem indicada no enunciado é de \textit{transfer learning} usando os encoders com pesos congelados. Para nosso trabalho, utilizamos os filtros do HuggingFace para selecionar encoders com suporte para a língua francesa: \textbf{Solon Embeddings (Base 0.1)}, um modelo especializado em representações semânticas para a língua francesa; \textbf{french-document-embedding}, também focado em textos longos e documentos em francês; e \textbf{CANINE-s}, um modelo multilíngue que opera diretamente em nível de caracteres (\textit{tokenizer-free}), incluído para avaliar o impacto da ausência de tokenização sublexical na detecção de toxicidade.
+
+\section{Metodologia Experimental}
+
+Seguindo o enunciado, utilizamos validação cruzada $k$-fold com $k = $5.
+
+Dado o forte desbalanceamento natural da base (com aproximadamente 4,6\% de comentários pertencentes à classe tóxica), aplicamos a técnica de \textit{undersampling} aleatório na proporção de 1:2 (mantendo todos os exemplos positivos e sorteando o dobro de exemplos negativos) exclusivamente sobre os conjuntos de treinamento de cada \textit{fold}. As partições de validação e teste preservaram a distribuição original do problema, assegurando métricas fiéis ao cenário real de aplicação.
+
+Sobre os \textit{embeddings} extraídos, foram treinados e comparados classificadores supervisionados de duas classes do pacote scikit-learn: LogisticRegression e MLPClassifier.
+
+Para o MLP, realizamos um procedimento de grid search testando 54 combinações diferentes de hiperparâmetros, variando arquitetura de camadas ocultas, taxa de aprendizado e regularização $L_2$. Após treinar MLPs para cada uma das 54 combinações, optamos por selecionar os hiperparâmetros otimizando a métrica \textit{Average Precision}.
+
+Além disso, como o balanceamento artificial do treino desloca as probabilidades a posteriori estimadas, utilizou-se um \textit{fold} interno de validação para calibrar o threshold de decisão ótimo que maximiza o F1-Score antes da predição final no conjunto de teste.
+
+A matriz de confusão resumindo as métricas finais alcançadas está apresentada na Figura~\ref{fig:heatmap}.
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=.8\linewidth]{heatmap.png}
+    \caption{Matriz de confusão em heatmap feita com o pacote Seaborn}
+    \label{fig:heatmap}
+\end{figure}
+
+\section{Resultados e Discussão}
+
+A Tabela~\ref{tab:resultados} sintetiza o desempenho médio obtido nos 5 \textit{folds} de teste para cada combinação de \textit{encoder}, classificador e estratégia de definição de threshold (padrão em 0,50 versus calibrado).
+
+\begin{table}[htbp]
+\centering
+\caption{Desempenho médio na validação cruzada de 5 \textit{folds} para classificação de toxicidade no ToxiFrench.}
+\label{tab:resultados}
+\begin{tabularx}{\textwidth}{@{}l l c c c c c@{}}
+\toprule
+\textbf{Encoder} & \textbf{Classificador} & \textbf{threshold} & \textbf{Acurácia} & \textbf{Precisão} & \textbf{Recall} & \textbf{F1-Score} \\
+\midrule
+Solon Base 0.1 & Regressão Logística & 0,50 & 0,926 & 0,213 & 0,545 & 0,306 \\
+\rowcolor{truepos}
+\textbf{Solon Base 0.1} & \textbf{Regressão Logística} & \textbf{Calibrado} & \textbf{0,927} & \textbf{0,245} & \textbf{0,519} & \textbf{0,333} \\
+Solon Base 0.1 & MLPClassifier & 0,50 & 0,925 & 0,192 & 0,504 & 0,278 \\
+Solon Base 0.1 & MLPClassifier & Calibrado & 0,925 & 0,206 & 0,486 & 0,290 \\
+\midrule
+French-Doc-Emb & Regressão Logística & 0,50 & 0,925 & 0,208 & 0,543 & 0,301 \\
+French-Doc-Emb & Regressão Logística & Calibrado & 0,926 & 0,231 & 0,515 & 0,319 \\
+French-Doc-Emb & MLPClassifier & 0,50 & 0,924 & 0,185 & 0,491 & 0,269 \\
+French-Doc-Emb & MLPClassifier & Calibrado & 0,924 & 0,198 & 0,473 & 0,279 \\
+\midrule
+\rowcolor{falses}
+CANINE-s & Regressão Logística & 0,50 & 0,884 & 0,115 & 0,514 & 0,188 \\
+CANINE-s & Regressão Logística & Calibrado & 0,884 & 0,115 & 0,514 & 0,188 \\
+\rowcolor{falses}
+CANINE-s & MLPClassifier & 0,50 & 0,879 & 0,108 & 0,498 & 0,177 \\
+CANINE-s & MLPClassifier & Calibrado & 0,879 & 0,108 & 0,498 & 0,177 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+A comparação dos resultados mostra uma clara superioridade dos encoders especializados na língua francesa em relação à abordagem multilíngue em nível de caracteres. Tanto o \textbf{Solon} quanto o \textbf{french-document-embedding} alcançaram acurácia global em torno de 92,5\% a 92,7\%, enquanto o \textbf{CANINE-s} obteve desempenho substancialmente inferior em todas as métricas avaliadas, atingindo um F1-Score máximo de apenas 0,188.
+
+No que diz respeito à escolha do classificador, a \textbf{Regressão Logística} superou o \textbf{MLPClassifier} de forma consistente em todos os cenários e encoders testados. Em espaços de alta dimensionalidade já bem estruturados pelos *transformers*, um modelo linear regularizado demonstrou maior capacidade de generalização, evitando o *overfitting* ao qual a rede neural multicamadas esteve mais suscetível.
+
+Além disso, os experimentos confirmaram a importância da calibração do threshold de decisão em cenários desbalanceados. Como os modelos foram treinados em com undersampling 1:2, o limiar padrão de 0,50 tende a produzir um excesso de falsos positivos. Ao calibrar o limiar ótimo em um fold interno de validação para maximizar o F1-Score antes da avaliação final, observou-se um ganho expressivo de desempenho tanto no \textbf{Solon} onde o F1-score passou de 0,306 para 0,333 quanto no \textbf{french-document-embedding}, trocando uma pequena redução no recall por um aumento relevante na precisão.
+
+A combinação entre o \textit{encoder} \textbf{Solon Embeddings (Base 0.1)}, o classificador de \textbf{Regressão Logística} e a \textbf{calibração do threshold de decisão} obteve o melhor equilíbrio entre precisão e revocação (F1-Score de 0,333 e acurácia de 92,7\%).
 
 \end{document}
